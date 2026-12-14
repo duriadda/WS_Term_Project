@@ -6,7 +6,7 @@
 
 학과 장비실의 노트북·카메라·VR 기기 같은 장비를 메신저나 종이 장부로 빌리면 같은 기간에 예약이 겹치고, 누가 반납하지 않았는지 확인하기 어렵습니다. 이 서비스는 대여 신청부터 반납까지를 하나의 흐름으로 만들고, 기간 중복·연체·권한 규칙을 서버에서 검사합니다.
 
-- 배포 주소: JCloud 배포 후 기재 예정
+- **배포 주소: http://s.jedutools.io:20059/rental/** (테스트 계정 비밀번호는 LMS 제출란 참고)
 - 설계 문서 (ERD·상태 전이도·업무 규칙·API): [docs/design.md](docs/design.md)
 - 보고서: [docs/report.pdf](docs/report.pdf) (작성 예정)
 
@@ -123,6 +123,61 @@ npm test
 | `tests/equipment.test.js` | 장비 CRUD, 권한, 자산 번호 중복, 삭제 대신 비활성화, 자동 거절 |
 | `tests/consistency.test.js` | **처리 도중 저장 실패를 일부러 일으켜** 일부만 반영되지 않는지(롤백) 확인 |
 | `tests/concurrency.test.js` | 서버 프로세스 2개가 겹치는 두 신청을 동시에 승인 → 하나만 승인 (20회 반복) |
+
+## JCloud 배포
+
+```text
+외부 브라우저 ──▶ :20059 (JCloud 포트 포워딩) ──▶ nginx :80
+                                                 ├─ /rental/* ──▶ Node 서버 127.0.0.1:3000 ──▶ SQLite (data/app.sqlite)
+                                                 └─ /*        ──▶ 같은 인스턴스의 다른 정적 사이트 (변경 없음)
+```
+
+- Node 서버는 `127.0.0.1`에만 열려 있어 외부에서는 nginx를 거쳐서만 접근할 수 있습니다.
+- 화면은 API를 상대경로(`api/...`)로 호출하므로 `/rental/` 하위 경로에서도 localhost가 아닌 배포 서버의 API를 부릅니다.
+- 같은 인스턴스에 이미 다른 사이트가 `/`에 배포되어 있어, 기존 nginx 설정에는 `include` 한 줄만 추가했습니다.
+
+### 최초 설치 (인스턴스에서 한 번)
+
+```bash
+# 1) Node.js 24 설치 (nodejs.org 공식 바이너리, 체크섬 검증)
+V=v24.22.3; F=node-$V-linux-x64.tar.xz
+curl -fsSLO https://nodejs.org/dist/$V/$F && curl -fsSLO https://nodejs.org/dist/$V/SHASUMS256.txt
+grep " $F\$" SHASUMS256.txt | sha256sum -c -
+sudo mkdir -p /opt/nodejs && sudo tar -xJf $F -C /opt/nodejs
+sudo ln -sfn /opt/nodejs/node-$V-linux-x64 /opt/nodejs/current
+for b in node npm npx; do sudo ln -sfn /opt/nodejs/current/bin/$b /usr/local/bin/$b; done
+
+# 2) 코드 업로드 (로컬에서): git archive HEAD | ssh -p <포트> ubuntu@<호스트> "mkdir -p ~/equipment-rental && tar -x -C ~/equipment-rental"
+cd ~/equipment-rental && npm ci --omit=dev
+
+# 3) 환경변수: .env.example을 복사해 JWT_SECRET·SEED_PASSWORD를 채우고 권한을 600으로
+cp .env.example .env && chmod 600 .env && nano .env
+
+# 4) systemd 서비스 등록 (재부팅·비정상 종료 시 자동 재시작)
+sudo cp deploy/equipment-rental.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now equipment-rental
+
+# 5) nginx: 설정 조각 복사 후, 기존 server { listen 80; ... } 블록 안에 한 줄 추가
+sudo cp deploy/nginx-rental.conf /etc/nginx/snippets/equipment-rental.conf
+#    include snippets/equipment-rental.conf;
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+### 재배포 (로컬에서)
+
+```bash
+SSH_KEY=~/키파일.pem ./deploy/deploy.sh   # 커밋된 코드 전송 → npm ci → 서비스 재시작 → 상태 확인
+```
+
+`.env`와 `data/`(DB)는 전송하지 않으므로 재배포해도 데이터가 유지됩니다. 시연 데이터를 처음 상태로 되돌리려면 인스턴스에서 `sudo systemctl stop equipment-rental && npm run db:reset && sudo systemctl start equipment-rental`을 실행합니다.
+
+### 상태 확인
+
+```bash
+systemctl status equipment-rental              # 실행 상태
+sudo journalctl -u equipment-rental -n 50      # 서버 로그
+curl http://127.0.0.1:3000/api/health          # 인스턴스 내부에서 상태 확인
+```
 
 ## 기존 코드 재사용
 
