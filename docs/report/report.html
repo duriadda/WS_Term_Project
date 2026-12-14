@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>학과 장비 대여 서비스 — Term Project 보고서</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --ink:#15233a; --muted:#5b6880; --line:#d9e0ea; --soft:#f3f6fa; --blue:#2d5bf0; --red:#b4232f; --green:#13795b; --amber:#9a5b00; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Apple SD Gothic Neo', 'Pretendard', 'Malgun Gothic', sans-serif; color: var(--ink); font-size: 10.2pt; line-height: 1.62; margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 6px; letter-spacing: -0.5px; }
+  h2 { font-size: 15pt; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 18px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  section.chapter { margin-top: 26px; }
+  .cover + section.chapter { break-before: page; margin-top: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9pt; break-inside: auto; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 4px 7px; vertical-align: top; text-align: left; }
+  th { background: var(--soft); font-weight: 700; }
+  code, pre { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 8.4pt; }
+  code { background: var(--soft); padding: 0 3px; border-radius: 3px; }
+  pre { background: #f7f9fc; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; break-inside: avoid; margin: 8px 0; line-height: 1.45; }
+  .muted { color: var(--muted); }
+  .small { font-size: 8.6pt; }
+  table.keep { break-inside: avoid; }
+  .box { border: 1px solid var(--line); background: var(--soft); border-radius: 8px; padding: 9px 12px; margin: 10px 0; break-inside: avoid; }
+  .pass { color: var(--green); font-weight: 700; }
+  figure { margin: 10px 0 14px; break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 4px; }
+  figcaption b { color: var(--ink); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .two figure { margin: 6px 0; }
+  svg text { font-family: 'Apple SD Gothic Neo', sans-serif; }
+  /* 표지 */
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .eyebrow { color: var(--blue); font-weight: 700; letter-spacing: .5px; }
+  .cover h1 { font-size: 30pt; margin: 10px 0 8px; }
+  .cover .lead { font-size: 13pt; color: var(--muted); margin-bottom: 36px; }
+  .cover table { width: auto; min-width: 70%; font-size: 10.5pt; }
+  .cover th { width: 110px; }
+  .toc { margin-top: 40px; font-size: 10.5pt; }
+  .toc li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<!-- ============================== 표지 ============================== -->
+<div class="cover">
+  <div class="eyebrow">2026학년도 2학기 · 웹서비스설계 (한국어 분반) · Term Project</div>
+  <h1>학과 장비 대여 서비스</h1>
+  <div class="lead">학생이 학과 장비 대여를 신청하고, 장비 담당자가 승인·수령·반납을 처리하는 서비스</div>
+  <table>
+    <tr><th>학번 / 이름</th><td>202210641 / 장현욱 (개인 프로젝트)</td></tr>
+    <tr><th>GitHub</th><td>https://github.com/duriadda/WS_Term_Project</td></tr>
+    <tr><th>배포 주소</th><td>http://s.jedutools.io:20059/rental/ (JCloud)</td></tr>
+    <tr><th>제출 기준 커밋</th><td>LMS 제출란에 기재 (이 보고서가 포함된 최종 커밋)</td></tr>
+    <tr><th>테스트 계정</th><td>manager(담당자), student1~3(학생) · 비밀번호는 LMS 제출란에 기재</td></tr>
+    <tr><th>작성일</th><td>2026년 12월</td></tr>
+  </table>
+  <ol class="toc">
+    <li>서비스 소개와 범위</li>
+    <li>설계 — 구조, ERD, 상태 전이, 업무 규칙, API</li>
+    <li>구현과 설계 결정 — 선택한 방법과 이유, 재사용 범위, 해결한 문제</li>
+    <li>검증 결과 — 자동화 테스트, 화면 확인, 배포 확인, 제한사항</li>
+    <li>기여와 자료 활용 — AI·외부 자료 활용 기록</li>
+  </ol>
+</div>
+
+<!-- ============================== 01 ============================== -->
+<section class="chapter">
+<h2>01 서비스 소개와 범위</h2>
+
+<h3>1.1 사용자와 해결할 문제</h3>
+<p>학과 장비실의 노트북·카메라·VR 기기 같은 공용 장비는 메신저나 종이 장부로 빌려주는 경우가 많습니다. 이 방식에서는 다음 문제가 반복됩니다.</p>
+<ul>
+  <li><b>같은 기간에 두 사람에게 약속</b>되는 일이 생깁니다. 담당자가 기존 예약을 일일이 확인해야 합니다.</li>
+  <li>반납 기한이 지났는데 <b>누가 반납하지 않았는지</b> 한눈에 보이지 않고, 연체한 사람이 또 빌려 갈 수 있습니다.</li>
+  <li>신청을 누가 언제 승인·거절했는지 <b>기록이 남지 않아</b> 분쟁이 생기면 확인하기 어렵습니다.</li>
+</ul>
+<p>이 서비스는 <b>학생</b>(장비를 빌리는 사람)과 <b>장비 담당자</b>(조교·학과 사무실)를 사용자로 두고, “신청 → 승인 → 수령 → 반납”을 하나의 흐름으로 만들어 위 규칙을 서버가 검사하게 했습니다.</p>
+
+<h3>1.2 핵심 사용 흐름</h3>
+<table>
+  <tr><th style="width:16%">단계</th><th style="width:16%">실행 주체</th><th>설명</th></tr>
+  <tr><td>① 조회·신청</td><td>학생</td><td>장비 목록과 이미 예약된 기간을 보고, 대여 기간·사용 목적을 입력해 신청 (상태: 승인 대기)</td></tr>
+  <tr><td>② 승인 / 거절</td><td>담당자</td><td>기간이 겹치지 않으면 승인. 거절할 때는 사유를 남김. 학생은 시작일 전까지 취소 가능</td></tr>
+  <tr><td>③ 수령 확인</td><td>담당자</td><td>대여 기간 중 학생이 장비를 받아 가면 수령 확인 → 대여 상태와 장비 상태가 함께 “대여 중”</td></tr>
+  <tr><td>④ 반납 처리</td><td>담당자</td><td>장비를 돌려받으면 반납 처리 → 늦었으면 연체 일수를 이력에 기록, 장비는 다시 “대여 가능”</td></tr>
+</table>
+
+<h3>1.3 구현한 기능</h3>
+<table>
+  <tr><th style="width:18%">구분</th><th>기능</th></tr>
+  <tr><td>회원·인증</td><td>회원가입(학생 계정만), 로그인(JWT), 비밀번호 scrypt 해시 저장, 인증이 필요한 API의 서버 측 토큰 검사</td></tr>
+  <tr><td>장비 (CRUD)</td><td>목록·상세·예약 기간 조회(공개), 등록·수정(담당자), <b>삭제는 대여 기록이 없을 때만</b>, 기록이 있으면 사용 중지(비활성화)·재활성화</td></tr>
+  <tr><td>대여 (상태 흐름)</td><td>신청, 승인, 거절(사유), 본인 취소, 수령 확인, 반납 처리, 변경 이력 조회, 연체 표시와 필터</td></tr>
+  <tr><td>업무 규칙</td><td>기간 겹침 승인 거절, 연체 중 신청 차단, 대여 기간 최대 7일, 시작일 30일 이내, 진행 중 신청 1인 3건, 종료 상태 변경 금지 (2.4절)</td></tr>
+  <tr><td>일관성</td><td>모든 변경을 트랜잭션으로 처리(검사와 저장을 한 잠금 안에서), DB 제약으로 마지막 방어</td></tr>
+  <tr><td>테스트·배포</td><td>자동화 테스트 41개, JCloud 배포(nginx + systemd), README 재현 절차</td></tr>
+</table>
+
+<h3>1.4 구현하지 않은 기능</h3>
+<table>
+  <tr><th style="width:30%">기능</th><th>이유 / 현재 동작</th></tr>
+  <tr><td>연체 후 일정 기간 대여 제한(벌점)</td><td>핵심 흐름을 먼저 완성하기 위해 제외. 현재는 <b>연체 중인 동안만</b> 새 신청을 막습니다.</td></tr>
+  <tr><td>알림(이메일·푸시), 장비 사진</td><td>외부 서비스 연동이 필요하고 필수 요구사항이 아니어서 제외</td></tr>
+  <tr><td>담당자별 담당 장비 구분</td><td>담당자가 한 명인 학과 장비실을 가정. 모든 담당자가 모든 장비를 관리합니다.</td></tr>
+  <tr><td>비밀번호 변경·찾기, 서버 측 로그아웃</td><td>로그아웃은 브라우저의 토큰 삭제이며, 토큰은 2시간 후 만료됩니다.</td></tr>
+  <tr><td>실시간 화면 갱신</td><td>다른 사용자의 변경은 “최신 상태 불러오기”로 확인합니다. 대신 모든 변경 요청은 서버가 최신 상태로 다시 검사합니다.</td></tr>
+</table>
+</section>
+
+<!-- ============================== 02 ============================== -->
+<section class="chapter">
+<h2>02 설계</h2>
+
+<h3>2.1 전체 구조</h3>
+<svg viewBox="0 0 720 150" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#15233a"/></marker></defs>
+  <g font-size="12" text-anchor="middle">
+    <rect x="5" y="40" width="110" height="60" rx="8" fill="#e8eeff" stroke="#2d5bf0"/><text x="60" y="66" font-weight="700">브라우저</text><text x="60" y="84" font-size="10.5">HTML·CSS·JS</text>
+    <rect x="150" y="40" width="110" height="60" rx="8" fill="#f3f6fa" stroke="#5b6880"/><text x="205" y="66" font-weight="700">nginx :80</text><text x="205" y="84" font-size="10.5">/rental/ 프록시</text>
+    <rect x="295" y="10" width="300" height="125" rx="10" fill="#fff" stroke="#15233a"/><text x="445" y="28" font-weight="700">Node.js · Express (127.0.0.1:3000)</text>
+    <rect x="305" y="40" width="65" height="60" rx="6" fill="#fff3dc" stroke="#9a5b00"/><text x="337" y="66" font-size="10.5">인증</text><text x="337" y="82" font-size="9.5">JWT 검사</text>
+    <rect x="377" y="40" width="65" height="60" rx="6" fill="#fff3dc" stroke="#9a5b00"/><text x="409" y="66" font-size="10.5">형식 검사</text><text x="409" y="82" font-size="9.5">validate</text>
+    <rect x="449" y="40" width="65" height="60" rx="6" fill="#fde8ea" stroke="#b4232f"/><text x="481" y="66" font-size="10.5">업무 규칙</text><text x="481" y="82" font-size="9.5">service</text>
+    <rect x="521" y="40" width="65" height="60" rx="6" fill="#e3f5ee" stroke="#13795b"/><text x="553" y="66" font-size="10.5">SQL</text><text x="553" y="82" font-size="9.5">repository</text>
+    <text x="445" y="122" font-size="10" fill="#5b6880">권한·상태 검사와 저장은 하나의 트랜잭션 안에서 실행</text>
+    <rect x="625" y="40" width="90" height="60" rx="8" fill="#e3f5ee" stroke="#13795b"/><text x="670" y="66" font-weight="700">SQLite</text><text x="670" y="84" font-size="10.5">app.sqlite</text>
+  </g>
+  <g stroke="#15233a" stroke-width="1.4" marker-end="url(#a)">
+    <line x1="115" y1="70" x2="148" y2="70"/><line x1="260" y1="70" x2="293" y2="70"/><line x1="595" y1="70" x2="623" y2="70"/>
+  </g>
+</svg>
+<p class="small muted">화면은 사용자가 상황을 이해하도록 안내하고 버튼을 상태에 맞게 보여줄 뿐이며, 허용 여부는 항상 서버가 최종 판단합니다. 화면을 거치지 않은 API 요청도 같은 검사를 거칩니다.</p>
+
+<h3>2.2 ERD</h3>
+<svg viewBox="0 0 720 300" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <g font-size="10.5">
+    <!-- users -->
+    <rect x="5" y="10" width="190" height="150" rx="6" fill="#fff" stroke="#15233a"/><rect x="5" y="10" width="190" height="24" rx="6" fill="#15233a"/>
+    <text x="100" y="27" fill="#fff" font-weight="700" text-anchor="middle">users</text>
+    <text x="14" y="52">🔑 id INTEGER</text><text x="14" y="70">username TEXT <tspan fill="#2d5bf0">UNIQUE</tspan></text><text x="14" y="88">name TEXT</text>
+    <text x="14" y="106">role STUDENT | MANAGER</text><text x="14" y="124">salt, password_hash (scrypt)</text><text x="14" y="142">created_at</text>
+    <!-- rentals -->
+    <rect x="262" y="10" width="200" height="222" rx="6" fill="#fff" stroke="#15233a"/><rect x="262" y="10" width="200" height="24" rx="6" fill="#15233a"/>
+    <text x="362" y="27" fill="#fff" font-weight="700" text-anchor="middle">rentals</text>
+    <text x="271" y="52">🔑 id INTEGER</text><text x="271" y="70">equipment_id → equipment</text><text x="271" y="88">user_id → users</text>
+    <text x="271" y="106">start_date, end_date (KST 날짜)</text><text x="271" y="124">purpose TEXT</text>
+    <text x="271" y="142">status REQUESTED | APPROVED |</text><text x="271" y="158">  RENTED | RETURNED |</text><text x="271" y="174">  CANCELLED | REJECTED</text>
+    <text x="271" y="192">rented_at, returned_at</text><text x="271" y="210">created_at, updated_at</text>
+    <text x="271" y="226" fill="#b4232f" font-size="9.5">CHECK(end_date ≥ start_date)</text>
+    <!-- equipment -->
+    <rect x="525" y="10" width="190" height="150" rx="6" fill="#fff" stroke="#15233a"/><rect x="525" y="10" width="190" height="24" rx="6" fill="#15233a"/>
+    <text x="620" y="27" fill="#fff" font-weight="700" text-anchor="middle">equipment</text>
+    <text x="534" y="52">🔑 id INTEGER</text><text x="534" y="70">name, category TEXT</text><text x="534" y="88">serial_no TEXT <tspan fill="#2d5bf0">UNIQUE</tspan></text>
+    <text x="534" y="106">description TEXT</text><text x="534" y="124">status AVAILABLE | RENTED |</text><text x="534" y="140">  INACTIVE</text><text x="534" y="156">created_at, updated_at</text>
+    <!-- history -->
+    <rect x="5" y="190" width="215" height="105" rx="6" fill="#fff" stroke="#15233a"/><rect x="5" y="190" width="215" height="24" rx="6" fill="#15233a"/>
+    <text x="112" y="207" fill="#fff" font-weight="700" text-anchor="middle">rental_history</text>
+    <text x="14" y="232">rental_id → rentals, actor_id → users</text><text x="14" y="250">action REQUEST | APPROVE | REJECT |</text>
+    <text x="14" y="266">  CANCEL | CHECKOUT | RETURN</text><text x="14" y="284">from_status, to_status, reason</text>
+  </g>
+  <g stroke="#5b6880" stroke-width="1.3" fill="none">
+    <path d="M195 80 L262 80"/><path d="M525 80 L462 80"/><path d="M220 240 L262 200"/><path d="M100 160 L100 190"/>
+  </g>
+  <g font-size="10" fill="#5b6880" text-anchor="middle">
+    <text x="228" y="74">1 : N</text><text x="494" y="74">1 : N</text><text x="232" y="212">N : 1</text><text x="130" y="180">행위자 1 : N</text>
+  </g>
+  <text x="590" y="200" font-size="9.5" fill="#13795b">부분 UNIQUE 인덱스:</text>
+  <text x="590" y="215" font-size="9.5" fill="#13795b">rentals(equipment_id)</text>
+  <text x="590" y="230" font-size="9.5" fill="#13795b">WHERE status='RENTED'</text>
+  <text x="590" y="245" font-size="9.5" fill="#5b6880">→ 한 장비는 동시에 한 명만 수령</text>
+</svg>
+<p class="small muted">외래 키(<code>PRAGMA foreign_keys=ON</code>)로 대여 기록이 있는 장비·사용자는 물리 삭제할 수 없습니다. 연체 여부는 저장하지 않고 “상태가 RENTED이고 종료일 &lt; 오늘”로 조회 시점에 계산합니다(3.3절).</p>
+
+<h3>2.3 상태 전이도</h3>
+<svg viewBox="0 0 720 205" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#15233a"/></marker></defs>
+  <g font-size="12" text-anchor="middle">
+    <rect x="10" y="20" width="130" height="48" rx="8" fill="#fff3dc" stroke="#9a5b00"/><text x="75" y="42" font-weight="700">REQUESTED</text><text x="75" y="59" font-size="10.5">승인 대기</text>
+    <rect x="205" y="20" width="130" height="48" rx="8" fill="#e8eeff" stroke="#2d5bf0"/><text x="270" y="42" font-weight="700">APPROVED</text><text x="270" y="59" font-size="10.5">승인됨</text>
+    <rect x="400" y="20" width="130" height="48" rx="8" fill="#e3f5ee" stroke="#13795b"/><text x="465" y="42" font-weight="700">RENTED</text><text x="465" y="59" font-size="10.5">대여 중</text>
+    <rect x="590" y="20" width="125" height="48" rx="8" fill="#eef1f5" stroke="#5b6880"/><text x="652" y="42" font-weight="700">RETURNED</text><text x="652" y="59" font-size="10.5">반납 완료</text>
+    <rect x="10" y="140" width="130" height="48" rx="8" fill="#fde8ea" stroke="#b4232f"/><text x="75" y="162" font-weight="700">REJECTED</text><text x="75" y="179" font-size="10.5">거절됨</text>
+    <rect x="205" y="140" width="130" height="48" rx="8" fill="#eef1f5" stroke="#5b6880"/><text x="270" y="162" font-weight="700">CANCELLED</text><text x="270" y="179" font-size="10.5">취소됨</text>
+  </g>
+  <g stroke="#15233a" stroke-width="1.4" fill="none" marker-end="url(#b)">
+    <line x1="140" y1="44" x2="203" y2="44"/><line x1="335" y1="44" x2="398" y2="44"/><line x1="530" y1="44" x2="588" y2="44"/>
+    <line x1="60" y1="68" x2="60" y2="138"/><path d="M110 68 L235 138"/><line x1="270" y1="68" x2="270" y2="138"/>
+  </g>
+  <g font-size="10" fill="#15233a" text-anchor="middle">
+    <text x="172" y="36">승인</text><text x="172" y="14" fill="#5b6880">담당자</text>
+    <text x="367" y="36">수령 확인</text><text x="367" y="14" fill="#5b6880">담당자</text>
+    <text x="559" y="36">반납 처리</text><text x="559" y="14" fill="#5b6880">담당자</text>
+    <text x="35" y="108">거절</text><text x="35" y="122" fill="#5b6880">담당자</text>
+    <text x="160" y="118">취소(본인)</text>
+    <text x="320" y="100">취소(본인,</text><text x="320" y="114">시작일 전)</text>
+  </g>
+  <text x="400" y="160" font-size="11" fill="#b4232f">RETURNED · CANCELLED · REJECTED는 종료 상태:</text>
+  <text x="400" y="177" font-size="11" fill="#b4232f">어떤 변경 요청도 409로 거절</text>
+</svg>
+<p class="small">장비 상태는 대여 상태와 함께 바뀝니다. 수령 확인 시 장비 AVAILABLE→RENTED, 반납 처리 시 RENTED→AVAILABLE (같은 트랜잭션). 담당자가 장비를 사용 중지하면 INACTIVE가 되며, 그 장비의 승인 대기 신청은 같은 트랜잭션에서 자동 거절됩니다.</p>
+
+<h3>2.4 상태 변경의 주체와 조건 (업무 규칙)</h3>
+<p>서버는 모든 변경 요청을 <b>인증 → 권한 → 대상 존재 → 현재 상태·조건 → 저장</b> 순서로 검사합니다. 조건을 하나라도 만족하지 않으면 아무것도 저장하지 않고, 오류 코드와 안내 문구를 돌려줍니다.</p>
+<table>
+  <tr><th style="width:11%">행동</th><th style="width:12%">주체</th><th>허용 조건</th><th style="width:25%">거절 시 응답</th></tr>
+  <tr><td rowspan="5">신청</td><td rowspan="5">학생</td><td>장비가 존재하고 사용 중지 상태가 아님</td><td>404 / 409 EQUIPMENT_INACTIVE</td></tr>
+  <tr><td>시작일 ≥ 오늘, 종료일 ≥ 시작일, 기간 ≤ 7일, 시작일 ≤ 오늘+30일</td><td>400 INVALID_PERIOD 등</td></tr>
+  <tr><td>본인에게 연체 중인 대여가 없음</td><td>409 OVERDUE_EXISTS</td></tr>
+  <tr><td>같은 장비에 기간이 겹치는 본인 진행 중 신청 없음 (중복 요청), 진행 중 신청 3건 미만</td><td>409 DUPLICATE_REQUEST / ACTIVE_LIMIT</td></tr>
+  <tr><td>이미 승인·대여 중인 기간과 겹치지 않음 (신청 단계 안내)</td><td>409 PERIOD_UNAVAILABLE</td></tr>
+  <tr><td rowspan="2">승인</td><td rowspan="2">담당자</td><td>REQUESTED 상태, 장비 활성, 종료일이 지나지 않음</td><td>409 INVALID_STATE / REQUEST_EXPIRED</td></tr>
+  <tr><td><b>같은 장비의 APPROVED·RENTED 건과 기간이 겹치지 않음</b> (트랜잭션 안에서 최신 상태로 재확인)</td><td>409 PERIOD_CONFLICT</td></tr>
+  <tr><td>거절</td><td>담당자</td><td>REQUESTED 상태, 사유 2~200자</td><td>409 / 400</td></tr>
+  <tr><td>취소</td><td>신청자 본인</td><td>REQUESTED 상태, 또는 APPROVED이면서 오늘 &lt; 시작일. 담당자도 남의 신청은 취소 불가(담당자는 “거절”)</td><td>403 / 409 CANCEL_TOO_LATE</td></tr>
+  <tr><td>수령 확인</td><td>담당자</td><td>APPROVED, 시작일 ≤ 오늘 ≤ 종료일, 장비가 AVAILABLE(이전 대여자 반납 완료)</td><td>409 NOT_STARTED / EQUIPMENT_NOT_RETURNED</td></tr>
+  <tr><td>반납 처리</td><td>담당자</td><td>RENTED 상태. 종료일보다 늦으면 이력 사유에 “연체 N일” 기록</td><td>409 INVALID_STATE</td></tr>
+  <tr><td>장비 사용 중지</td><td>담당자</td><td>APPROVED·RENTED 신청이 없음 (대기 신청은 자동 거절)</td><td>409 HAS_ACTIVE_RENTALS</td></tr>
+  <tr><td>장비 삭제</td><td>담당자</td><td>대여 기록이 하나도 없음. 있으면 이력 보존을 위해 사용 중지를 안내</td><td>409 HAS_RENTAL_HISTORY</td></tr>
+</table>
+<p class="small muted">기간 겹침은 시작일·종료일을 모두 포함해 <code>s1 ≤ e2 AND s2 ≤ e1</code>로 판단합니다(12/15~17과 12/17~19는 겹침, 12/15~17과 12/18~19는 겹치지 않음). “오늘”은 항상 서버 시각을 Asia/Seoul로 바꾼 날짜이며 클라이언트가 보낸 시각은 쓰지 않습니다.</p>
+
+<h3>2.5 주요 API</h3>
+<table>
+  <tr><th style="width:9%">메서드</th><th style="width:32%">경로</th><th style="width:14%">권한</th><th>역할</th></tr>
+  <tr><td>POST</td><td><code>/api/auth/signup</code></td><td>-</td><td>학생 회원가입 (role 항목을 보내면 400)</td></tr>
+  <tr><td>POST</td><td><code>/api/auth/login</code></td><td>-</td><td>로그인, JWT 발급(2시간)</td></tr>
+  <tr><td>GET</td><td><code>/api/equipment</code>, <code>/:id</code>, <code>/:id/schedule</code></td><td>-</td><td>장비 목록·상세, 예약된 기간(신청자 정보 제외)</td></tr>
+  <tr><td>POST / PATCH</td><td><code>/api/equipment</code>, <code>/:id</code></td><td>담당자</td><td>장비 등록 / 수정 (자산 번호 중복 시 409)</td></tr>
+  <tr><td>POST</td><td><code>/api/equipment/:id/deactivate</code>, <code>/activate</code></td><td>담당자</td><td>사용 중지(대기 신청 자동 거절) / 재활성화</td></tr>
+  <tr><td>DELETE</td><td><code>/api/equipment/:id</code></td><td>담당자</td><td>대여 기록이 없을 때만 삭제 (204)</td></tr>
+  <tr><td>POST</td><td><code>/api/rentals</code></td><td>학생</td><td>대여 신청 (201)</td></tr>
+  <tr><td>GET</td><td><code>/api/rentals/mine</code>, <code>/api/rentals?status=</code></td><td>본인 / 담당자</td><td>내 신청 / 전체 신청(상태 필터). 응답에 연체 여부·일수 포함</td></tr>
+  <tr><td>GET</td><td><code>/api/rentals/:id</code>, <code>/:id/history</code></td><td>본인·담당자</td><td>신청 상세, 변경 이력 (남의 신청은 403)</td></tr>
+  <tr><td>POST</td><td><code>/api/rentals/:id/approve · reject · cancel · checkout · return</code></td><td>2.4절</td><td>상태 변경. 상태 변경과 이력 저장을 한 트랜잭션으로 처리</td></tr>
+</table>
+<p class="small muted">오류 응답 형식은 모두 <code>{ "code": "...", "message": "..." }</code>이며, 화면은 <code>message</code>를 그대로 안내합니다. 전체 명세는 저장소의 <code>docs/design.md</code>에 있습니다.</p>
+</section>
+
+<!-- ============================== 03 ============================== -->
+<section class="chapter">
+<h2>03 구현과 설계 결정</h2>
+
+<h3>3.1 기술 선택과 이유</h3>
+<table>
+  <tr><th style="width:22%">선택</th><th>이유</th></tr>
+  <tr><td>Node.js 24 + Express 5</td><td>과제 2에서 같은 구조(인증·트랜잭션·테스트)를 구현하고 검증해 봤기 때문에, 새 도메인의 규칙 설계와 검증에 시간을 쓸 수 있었습니다.</td></tr>
+  <tr><td>SQLite (<code>node:sqlite</code>)</td><td>별도 DB 서버 없이 파일 하나로 동작해 JCloud 배포와 테스트 환경 구성이 단순합니다. 동기 API라서 한 프로세스 안에서는 트랜잭션 도중 다른 요청이 끼어들지 않습니다.</td></tr>
+  <tr><td>프레임워크 없는 화면</td><td>Express가 정적 파일을 직접 제공해 빌드 과정과 CORS 설정이 필요 없습니다. API를 상대경로로 호출하므로 배포 경로(<code>/rental/</code>)가 바뀌어도 코드 수정이 없습니다.</td></tr>
+  <tr><td><code>node:test</code></td><td>추가 설치 없이 실제 HTTP 서버를 임의 포트로 띄워 API 단위로 검증할 수 있습니다.</td></tr>
+</table>
+
+<h3>3.2 규칙과 저장을 한 트랜잭션으로 — 검사 후 저장 사이의 경쟁 막기</h3>
+<p>“기간이 겹치면 승인 불가” 규칙은 <b>검사</b>(겹치는 승인 건 조회)와 <b>저장</b>(상태 변경)이 분리되어 있으면, 두 담당자가 거의 동시에 승인할 때 둘 다 “겹치는 건 없음”을 보고 모두 승인하는 문제가 생깁니다. 그래서 모든 변경을 아래 래퍼로 감싸 검사와 저장을 하나의 쓰기 잠금 안에서 실행했습니다.</p>
+<pre>// src/transaction.js (과제 2의 구현을 공통 모듈로 분리)
+db.exec('BEGIN IMMEDIATE');            // 시작할 때 쓰기 잠금 → 다른 프로세스는 대기
+try { const result = work(); db.exec('COMMIT'); return result; }
+catch (e) { if (db.isTransaction) db.exec('ROLLBACK'); throw e; }   // 규칙 거부든 저장 오류든 전부 되돌림</pre>
+<pre>// src/rental-service.js — 승인 (발췌)
+approve(actor, rentalId) {
+  return transaction(() =&gt; {
+    requireManager(actor);                                    // ① 권한
+    const rental = loadRental(rentalId);                      // ② 대상 (없으면 404)
+    if (rental.status !== 'REQUESTED') throw invalidState(…); // ③ 현재 상태
+    const taken = repo.conflicts({ …, excludeId: rental.id }); // ④ 트랜잭션 안에서 최신 승인 건 재조회
+    if (taken.length) throw conflict('PERIOD_CONFLICT', …);
+    return transition(rental, actor, 'APPROVE', 'APPROVED');  // ⑤ 상태 + 이력을 함께 저장
+  });
+}</pre>
+<p>수령 확인과 반납 처리는 <b>대여 상태 · 장비 상태 · 이력</b> 세 가지를 바꾸고, 장비 사용 중지는 <b>장비 상태 + 대기 신청 N건 거절 + 이력 N건</b>을 바꿉니다. 모두 같은 래퍼 안에서 실행되므로 중간에 실패하면 앞서 저장한 내용까지 되돌아갑니다(4.2절 C01~C04에서 검증).</p>
+
+<h3>3.3 그 밖의 설계 결정</h3>
+<table>
+  <tr><th style="width:24%">결정</th><th>내용과 이유</th></tr>
+  <tr><td>서비스 검사 + DB 제약의 2단 방어</td><td>규칙은 서비스에서 판단해 이해하기 쉬운 409와 안내 문구를 돌려줍니다. 동시에 UNIQUE(아이디·자산 번호), CHECK(종료일 ≥ 시작일), 부분 UNIQUE 인덱스(한 장비에 RENTED 하나)를 두어, 코드 실수나 경쟁 상황에서도 잘못된 데이터가 저장되지 않게 했습니다. 제약 위반은 500이 아니라 409로 바꿔 응답합니다.</td></tr>
+  <tr><td>연체를 저장하지 않고 계산</td><td>“연체” 컬럼을 두면 날짜가 바뀔 때마다 누군가 갱신해야 하고, 갱신이 빠지면 데이터가 틀립니다. 상태(RENTED)와 종료일만 저장하고 조회할 때 오늘 날짜와 비교해 계산했습니다.</td></tr>
+  <tr><td>삭제 대신 비활성화</td><td>장비를 지우면 그 장비의 대여 이력이 의미를 잃습니다. 대여 기록이 없을 때만 삭제를 허용하고, 기록이 있으면 409와 함께 “사용 중지”를 안내합니다. 사용 중지 시 아직 승인되지 않은 신청은 사유와 함께 자동 거절해 신청자가 이유를 알 수 있게 했습니다.</td></tr>
+  <tr><td>역할은 서버가 결정</td><td>회원가입은 학생 계정만 만들며 본문에 <code>role</code>이 있으면 400으로 거절합니다. 인증 미들웨어는 토큰의 사용자 ID로 매 요청마다 DB에서 사용자·역할을 다시 읽습니다.</td></tr>
+  <tr><td>없는 아이디도 같은 응답 시간</td><td>없는 아이디로 로그인해도 같은 scrypt 계산을 수행해 응답 시간으로 아이디 존재 여부가 드러나지 않게 했습니다. 오류 문구도 동일합니다.</td></tr>
+  <tr><td>테스트를 위한 주입점</td><td><code>createApp({ clock, wrapRepo })</code>: <code>clock</code>으로 날짜를 고정해 연체·기간 규칙을 재현하고, <code>wrapRepo</code>로 저장 함수 하나를 실패하게 바꿔 “처리 도중 오류”를 일으킵니다. 운영 코드에는 영향이 없습니다.</td></tr>
+  <tr><td>배포: 기존 사이트와 공존</td><td>JCloud 인스턴스에는 이미 다른 과목 프로젝트가 nginx의 <code>/</code>에 배포되어 있었습니다. 덮어쓰지 않고 기존 설정에 <code>include</code> 한 줄을 추가해 <code>/rental/</code>만 Node 서버로 넘겼고, 배포 전후로 기존 사이트 응답이 같은지 비교했습니다. Node 서버는 127.0.0.1에만 열고 systemd로 실행해 재부팅 시에도 자동으로 다시 켜집니다.</td></tr>
+</table>
+
+<h3>3.4 기존 코드 재사용 범위</h3>
+<table>
+  <tr><th style="width:24%">구분</th><th>내용</th></tr>
+  <tr><td>과제 2에서 가져온 부분</td><td>JWT 발급·검증 미들웨어, scrypt 비밀번호 검증, <code>BEGIN IMMEDIATE</code> 트랜잭션 래퍼, Express 앱 골격과 공통 오류 응답, 테스트 헬퍼(임시 DB + 임의 포트 서버), 서버 2개 프로세스 동시성 테스트 구조, DB 초기화 스크립트</td></tr>
+  <tr><td>가져와서 바꾼 부분과 이유</td><td>트랜잭션 래퍼를 서비스마다 두지 않고 <code>transaction.js</code>로 분리(장비·대여 서비스가 공유) · 로그인에 회원가입과 응답 시간 균일화 추가 · 테스트 헬퍼에 날짜 고정과 저장 실패 주입 추가 · 오류 응답에 <code>details</code>(겹치는 신청 ID 등) 추가</td></tr>
+  <tr><td>새로 만든 부분</td><td>도메인 전체(장비·대여·기간 겹침·연체·수령/반납·비활성화), 스키마와 제약, 시연 데이터, 모든 화면, 테스트 41개의 시나리오, nginx·systemd 배포 설정과 배포 스크립트</td></tr>
+</table>
+<p class="small muted">과제 2는 “행사 신청 → 정원 → 대기열 자동 승급” 흐름이었고, 이번 서비스는 기간 겹침·연체·장비 상태 연동이 중심이라 업무 규칙과 데이터 모델이 다릅니다.</p>
+
+<h3>3.5 개발 중 해결한 문제</h3>
+<table>
+  <tr><th style="width:26%">문제</th><th>원인과 해결</th></tr>
+  <tr><td>로그인 후에도 로그인 영역 자리에 빈 상자가 남음</td><td>로그인 영역에 <code>hidden</code> 속성을 줬지만 CSS의 <code>display: grid</code>가 브라우저 기본 <code>[hidden]</code> 규칙을 덮어썼습니다. <code>[hidden] { display: none !important; }</code>를 추가하고 브라우저에서 다시 확인했습니다.</td></tr>
+  <tr><td>장비 상태 배지에 색이 표시되지 않음</td><td>화면 코드는 <code>e-AVAILABLE</code> 클래스를 붙이는데 CSS는 <code>s-AVAILABLE</code>로 정의되어 있었습니다. 클래스 이름을 맞췄습니다.</td></tr>
+  <tr><td>탭을 옮겨도 이전 작업의 안내가 남음</td><td>탭을 바꿀 때 안내 영역을 비우도록 수정했습니다.</td></tr>
+  <tr><td><code>/rental</code>(슬래시 없음) 접속 시 잘못된 주소로 이동할 위험</td><td>nginx는 기본적으로 리다이렉트 주소에 내부 포트(80)를 붙이는데, 외부 접속 포트는 20059입니다. <code>absolute_redirect off</code>로 상대 경로(<code>Location: /rental/</code>)로 이동하게 하고 curl로 확인했습니다.</td></tr>
+  <tr><td>동시 승인 테스트가 경쟁 상황을 재현하지 못함</td><td><code>node:sqlite</code>는 동기 API라 한 프로세스 안에서는 요청이 저절로 순서대로 실행됩니다. 같은 DB 파일을 쓰는 서버 프로세스 2개를 띄워 동시에 승인을 보내는 테스트(X01)로 잠금의 효과를 확인했습니다.</td></tr>
+</table>
+</section>
+
+<!-- ============================== 04 ============================== -->
+<section class="chapter">
+<h2>04 검증 결과</h2>
+
+<h3>4.1 자동화 테스트 실행</h3>
+<p><code>npm test</code>는 테스트마다 임시 폴더에 새 DB를 만들고, 날짜를 <b>2026-12-14(KST)로 고정</b>한 서버를 임의 포트에 띄워 실제 HTTP 요청으로 검증합니다. 운영 DB는 건드리지 않습니다. 실행 결과: <span class="pass">41개 중 41개 통과, 실패 0</span> (원본: <code>docs/evidence/test-output.txt</code>).</p>
+<p>거절되어야 하는 동작은 응답 코드뿐 아니라 <b>요청 전후의 DB 전체(대여·장비·이력)가 같은지</b>까지 비교했습니다(<code>snapshot()</code>).</p>
+
+<h3>4.2 대표 테스트 시나리오</h3>
+<table>
+  <tr><th style="width:10%">검증 상황</th><th style="width:7%">ID</th><th style="width:22%">준비 상태</th><th style="width:23%">수행 동작</th><th>예상 결과</th><th style="width:8%">실제</th></tr>
+  <tr><td>정상 처리</td><td>R01</td><td>카메라 대여 가능, student1 로그인</td><td>신청 → 승인 → (다음 날) 수령 → 반납</td><td>각 단계 200/201, 새 조회에도 결과 표시, 장비 RENTED→AVAILABLE, 이력 4건</td><td class="pass">통과</td></tr>
+  <tr><td rowspan="4">인증·권한 위반</td><td>R11</td><td>student1의 승인 대기 신청</td><td>student1이 승인·수령·반납·거절 요청</td><td>모두 403, DB 변화 없음</td><td class="pass">통과</td></tr>
+  <tr><td>R12</td><td>student1의 신청</td><td>student2·담당자가 취소, student2가 조회</td><td>403, 기존 데이터 유지</td><td class="pass">통과</td></tr>
+  <tr><td>A02</td><td>-</td><td>회원가입 본문에 <code>role: MANAGER</code> 포함</td><td>400, 계정 생성 안 됨</td><td class="pass">통과</td></tr>
+  <tr><td>A06</td><td>-</td><td>토큰 없이 / 서명을 변조한 토큰으로 요청</td><td>401 (TOKEN_REQUIRED / INVALID_TOKEN)</td><td class="pass">통과</td></tr>
+  <tr><td rowspan="4">입력·상태 오류</td><td>R02</td><td>-</td><td>목적 누락, 2027-02-30, 허용하지 않는 키(status) 포함</td><td>400과 안내 문구, 저장 0건</td><td class="pass">통과</td></tr>
+  <tr><td>R03</td><td>오늘 12/14</td><td>어제 시작, 8일, 31일 뒤 / 정확히 7일, 정확히 30일 뒤</td><td>앞의 3건 400, 경계값 2건 201</td><td class="pass">통과</td></tr>
+  <tr><td>R14</td><td>본인이 취소한 신청</td><td>담당자가 승인</td><td>409 INVALID_STATE(“취소됨” 안내), 취소 유지</td><td class="pass">통과</td></tr>
+  <tr><td>R15</td><td>시작일 12/16인 승인 건</td><td>12/16 당일 본인 취소</td><td>409 CANCEL_TOO_LATE, APPROVED 유지</td><td class="pass">통과</td></tr>
+  <tr><td rowspan="3">중복 요청</td><td>R05</td><td>-</td><td>같은 신청을 연속 2번 전송</td><td>201 → 409 DUPLICATE_REQUEST, 기록 1건</td><td class="pass">통과</td></tr>
+  <tr><td>R06</td><td>-</td><td>같은 신청을 동시에 3번 전송(여러 탭)</td><td>201 1건 + 409 2건, 기록 1건</td><td class="pass">통과</td></tr>
+  <tr><td>R17</td><td>승인 건, 시작일 당일</td><td>수령 확인을 동시에 2번 전송</td><td>200 1건 + 409 1건, CHECKOUT 이력 1건</td><td class="pass">통과</td></tr>
+  <tr><td rowspan="3">처리 도중 오류</td><td>C01</td><td>승인 건, 장비 상태 저장이 실패하도록 설정</td><td>수령 확인 (대여 상태·이력 저장 후 장비 저장에서 실패)</td><td>500, 대여 APPROVED·장비 AVAILABLE·이력 추가 없음. 원인 해결 후 재시도는 성공</td><td class="pass">통과</td></tr>
+  <tr><td>C02</td><td>대여 중, RETURN 이력 저장이 실패하도록 설정</td><td>반납 처리</td><td>500, 대여·장비 모두 RENTED 유지</td><td class="pass">통과</td></tr>
+  <tr><td>C03</td><td>대기 신청 2건, 장비 상태 저장 실패 설정</td><td>장비 사용 중지 (2건 자동 거절 후 실패)</td><td>500, 두 신청 모두 REQUESTED로 되돌아감</td><td class="pass">통과</td></tr>
+  <tr><td>기간 겹침</td><td>R08</td><td>12/15~17, 12/17~19 대기 신청</td><td>앞의 것 승인 후 뒤의 것 승인</td><td>409 PERIOD_CONFLICT(겹치는 #ID 안내), 대기 유지. 12/18 시작은 승인(R09)</td><td class="pass">통과</td></tr>
+  <tr><td>동시 승인</td><td>X01</td><td>같은 DB를 쓰는 서버 2개, 겹치는 대기 신청 2건</td><td>두 서버에 동시에 승인 요청, 20회 반복</td><td>매번 200 1건 + 409 1건, 승인 1건</td><td class="pass">통과</td></tr>
+  <tr><td>연체</td><td>R19</td><td>12/14~15 대여 중, 날짜를 12/18로 이동</td><td>연체 표시 확인 → 새 신청 → 반납 → 다시 신청</td><td>연체 3일 표시, 신청 409 OVERDUE_EXISTS, 반납 이력 “연체 3일”, 반납 후 신청 201</td><td class="pass">통과</td></tr>
+  <tr><td>삭제 제한</td><td>E04</td><td>기록 없는 장비 / 취소 기록만 있는 장비</td><td>각각 삭제</td><td>204 / 409 HAS_RENTAL_HISTORY(비활성화 안내), 장비 유지</td><td class="pass">통과</td></tr>
+</table>
+<p class="small muted">X01은 20회 반복 모두 통과했지만, 반복 성공이 정확성의 증명은 아닙니다. 정확성의 근거는 검사와 저장을 <code>BEGIN IMMEDIATE</code> 잠금 안에서 함께 실행하는 구조(3.2절)이고, 테스트는 그 구조가 실제로 동작함을 보여줍니다.</p>
+
+<h3>4.3 전체 자동화 테스트 목록</h3>
+<table class="small">
+  <tr><th style="width:7%">ID</th><th>테스트</th><th style="width:7%">결과</th></tr>
+  <tr><td>A01</td><td>회원가입 성공: 학생 역할로 생성되고 비밀번호는 해시로만 저장된다</td><td class="pass">통과</td></tr>
+  <tr><td>A02</td><td>회원가입으로 담당자 역할을 요청하면 거절되고 계정이 만들어지지 않는다</td><td class="pass">통과</td></tr>
+  <tr><td>A03</td><td>같은 아이디로 두 번 가입하면 두 번째는 409이고 계정은 하나만 남는다</td><td class="pass">통과</td></tr>
+  <tr><td>A04</td><td>형식이 잘못된 회원가입 입력은 400과 이유를 안내한다</td><td class="pass">통과</td></tr>
+  <tr><td>A05</td><td>틀린 비밀번호와 없는 아이디는 같은 401 응답을 받는다</td><td class="pass">통과</td></tr>
+  <tr><td>A06</td><td>토큰이 없거나 변조되면 인증이 필요한 API는 401로 거절한다</td><td class="pass">통과</td></tr>
+  <tr><td>R01</td><td>정상 흐름: 신청 → 승인 → 수령 → 반납, 이력과 장비 상태가 함께 바뀐다</td><td class="pass">통과</td></tr>
+  <tr><td>R02</td><td>필수값 누락·잘못된 날짜 형식은 400이며 아무것도 저장되지 않는다</td><td class="pass">통과</td></tr>
+  <tr><td>R03</td><td>기간 규칙: 과거 시작·역순·7일 초과·30일 이후 시작은 거절, 경계값은 허용</td><td class="pass">통과</td></tr>
+  <tr><td>R04</td><td>사용 중지된 장비와 없는 장비는 신청할 수 없다</td><td class="pass">통과</td></tr>
+  <tr><td>R05</td><td>같은 신청을 연속 두 번 보내면 두 번째는 409이고 기록은 한 건만 남는다</td><td class="pass">통과</td></tr>
+  <tr><td>R06</td><td>같은 신청을 동시에 보내도(두 탭) 하나만 저장된다</td><td class="pass">통과</td></tr>
+  <tr><td>R07</td><td>진행 중인 신청은 학생당 3건까지만 가능하다</td><td class="pass">통과</td></tr>
+  <tr><td>R08</td><td>같은 장비의 겹치는 두 신청은 하나만 승인되고, 거절된 쪽은 대기 상태를 유지한다</td><td class="pass">통과</td></tr>
+  <tr><td>R09</td><td>기간이 맞닿기만 하면(종료 다음 날 시작) 둘 다 승인된다</td><td class="pass">통과</td></tr>
+  <tr><td>R10</td><td>이미 승인된 기간과 겹치는 새 신청은 신청 단계에서 안내하고 거절한다</td><td class="pass">통과</td></tr>
+  <tr><td>R11</td><td>학생이 승인·수령·반납을 시도하면 403이고 데이터는 그대로다</td><td class="pass">통과</td></tr>
+  <tr><td>R12</td><td>다른 학생의 신청은 취소·조회할 수 없고, 담당자도 남의 신청을 취소할 수 없다</td><td class="pass">통과</td></tr>
+  <tr><td>R13</td><td>담당자는 대여 신청을 할 수 없다</td><td class="pass">통과</td></tr>
+  <tr><td>R14</td><td>취소한 신청은 승인할 수 없고 취소 상태가 유지된다</td><td class="pass">통과</td></tr>
+  <tr><td>R15</td><td>승인된 신청은 시작일 전까지만 본인이 취소할 수 있다</td><td class="pass">통과</td></tr>
+  <tr><td>R16</td><td>거절은 대기 중인 신청에만, 사유를 입력해야 한다</td><td class="pass">통과</td></tr>
+  <tr><td>R17</td><td>수령 확인은 대여 기간 중에만 가능하고, 같은 건을 두 번 수령 처리할 수 없다</td><td class="pass">통과</td></tr>
+  <tr><td>R18</td><td>종료된 상태(반납 완료)에서는 어떤 변경도 할 수 없다</td><td class="pass">통과</td></tr>
+  <tr><td>R19</td><td>반납 기한이 지나면 연체로 표시되고, 반납 전까지 새 신청이 막힌다</td><td class="pass">통과</td></tr>
+  <tr><td>R20</td><td>이전 대여자가 반납하지 않으면 다음 대여자의 수령을 처리할 수 없다</td><td class="pass">통과</td></tr>
+  <tr><td>R21</td><td>기간이 지난 대기 신청은 승인할 수 없다</td><td class="pass">통과</td></tr>
+  <tr><td>R22</td><td>없는 신청 ID와 잘못된 ID 형식은 각각 404·400</td><td class="pass">통과</td></tr>
+  <tr><td>E01</td><td>담당자는 장비를 등록·수정할 수 있고, 새로고침 후에도 목록에 남는다</td><td class="pass">통과</td></tr>
+  <tr><td>E02</td><td>학생은 장비를 등록·수정·삭제할 수 없다</td><td class="pass">통과</td></tr>
+  <tr><td>E03</td><td>자산 번호가 중복되면 등록·수정 모두 409</td><td class="pass">통과</td></tr>
+  <tr><td>E04</td><td>대여 기록이 없는 장비는 삭제되고, 기록이 있으면 409와 함께 비활성화를 안내한다</td><td class="pass">통과</td></tr>
+  <tr><td>E05</td><td>비활성화하면 대기 중 신청이 사유와 함께 자동 거절된다</td><td class="pass">통과</td></tr>
+  <tr><td>E06</td><td>승인·대여 중인 신청이 있는 장비는 비활성화할 수 없다</td><td class="pass">통과</td></tr>
+  <tr><td>E07</td><td>장비 입력값 검사: 필수값 누락·형식 오류는 400</td><td class="pass">통과</td></tr>
+  <tr><td>C01</td><td>수령 확인 중 장비 상태 저장이 실패하면 대여 상태·이력도 되돌아간다</td><td class="pass">통과</td></tr>
+  <tr><td>C02</td><td>반납 처리 중 이력 저장이 실패하면 대여·장비 상태가 그대로 유지된다</td><td class="pass">통과</td></tr>
+  <tr><td>C03</td><td>장비 비활성화 중 실패하면 이미 처리한 자동 거절도 모두 되돌아간다</td><td class="pass">통과</td></tr>
+  <tr><td>C04</td><td>신청 저장 후 이력 저장이 실패하면 신청 기록도 남지 않는다</td><td class="pass">통과</td></tr>
+  <tr><td>C05</td><td>잘못된 JSON 본문은 400이며 서버는 계속 동작한다</td><td class="pass">통과</td></tr>
+  <tr><td>X01</td><td>서버 두 개가 겹치는 두 신청을 동시에 승인해도 하나만 승인된다 (20회 반복)</td><td class="pass">통과</td></tr>
+</table>
+
+<h3>4.4 화면 확인</h3>
+<p>시연 데이터로 초기화한 서버에서 학생·담당자 계정으로 핵심 흐름을 직접 조작하며 확인했습니다. 캡처 원본은 <code>docs/evidence/screens/</code>에 있습니다.</p>
+
+<figure><img src="../evidence/screens/01-deployed-home.png">
+<figcaption><b>그림 1. 배포 주소(http://s.jedutools.io:20059/rental/) 첫 화면.</b> 로그인하지 않아도 장비 목록과 장비별 예약된 기간을 볼 수 있습니다. 대여 중인 장비는 “대여 중”, 수리 중인 빔프로젝터는 “사용 중지”로 표시됩니다.</figcaption></figure>
+
+<div class="two">
+<figure><img src="../evidence/screens/02-student-apply-form.png">
+<figcaption><b>그림 2. 학생의 대여 신청 폼.</b> 날짜 입력은 오늘~30일 뒤로 제한하고 정책(최대 7일)을 안내합니다. 같은 검사를 서버에서 다시 합니다.</figcaption></figure>
+<figure><img src="../evidence/screens/03-student-applied.png">
+<figcaption><b>그림 3. 신청 접수 후 “내 대여”.</b> 서버가 저장한 신청 #9가 “승인 대기”로 보이고, 새로고침해도 유지됩니다. 대기 중 신청에만 취소 버튼이 표시됩니다.</figcaption></figure>
+</div>
+
+<figure><img src="../evidence/screens/04-overdue-student-blocked.png">
+<figcaption><b>그림 4. 연체 중인 학생(student3)의 신청 거절.</b> 화면은 연체 경고를 미리 보여주지만 신청 버튼을 숨기지 않았고, 그래도 신청하면 서버가 409 OVERDUE_EXISTS로 거절해 상단에 이유가 표시됩니다(서버가 최종 판단함을 보여주는 장면).</figcaption></figure>
+
+<div class="two">
+<figure><img src="../evidence/screens/05-manager-requests.png">
+<figcaption><b>그림 5. 담당자 대여 관리(승인 대기).</b> 카메라에 기간이 겹치는 신청 #1(12/15~17)과 #2(12/16~18)가 있습니다. 상태별 필터에 건수가 표시됩니다.</figcaption></figure>
+<figure><img src="../evidence/screens/06-manager-period-conflict.png">
+<figcaption><b>그림 6. 겹치는 신청 승인 거절.</b> #1을 승인한 뒤 #2를 승인하면 “같은 장비의 신청 #1(…)과 기간이 겹쳐 승인할 수 없습니다”가 표시되고 #2는 승인 대기로 남습니다.</figcaption></figure>
+</div>
+
+<div class="two">
+<figure><img src="../evidence/screens/07-manager-overdue-filter.png">
+<figcaption><b>그림 7. 연체 필터.</b> 종료일(12/13)이 지난 대여 중 건이 “연체 1일”로 표시됩니다. 연체는 저장값이 아니라 오늘 날짜로 계산합니다.</figcaption></figure>
+<figure><img src="../evidence/screens/08-manager-return-history.png">
+<figcaption><b>그림 8. 반납 처리와 변경 이력.</b> 연체 건을 반납 처리하면 “연체 1일 기록”이 안내되고, 이력에 신청→승인→수령 확인→반납 처리와 사유가 순서대로 남습니다.</figcaption></figure>
+</div>
+
+<div class="two">
+<figure><img src="../evidence/screens/09-inventory-delete-blocked.png">
+<figcaption><b>그림 9. 대여 기록이 있는 장비 삭제 거절.</b> 삭제 버튼은 두 번 눌러야 실행되며, 기록이 있는 카메라는 서버가 409로 거절하고 사용 중지를 안내합니다.</figcaption></figure>
+<figure><img src="../evidence/screens/10-student-my-rentals.png">
+<figcaption><b>그림 10. 학생 화면에서 본 승인 결과.</b> 담당자가 승인한 #1이 “승인됨”으로 바뀌었고, 이력에서 승인한 사람과 시각을 확인할 수 있습니다. 승인 건도 시작일 전이라 취소할 수 있습니다.</figcaption></figure>
+</div>
+
+<h3>4.5 배포 확인</h3>
+<table class="keep">
+  <tr><th style="width:36%">확인 항목 (외부 네트워크에서 요청)</th><th>결과</th></tr>
+  <tr><td><code>GET /rental/</code>, <code>style.css</code>, <code>app.js</code></td><td>200, 화면 정상 표시 (그림 1)</td></tr>
+  <tr><td><code>GET /rental</code> (슬래시 없음)</td><td>301, <code>Location: /rental/</code> (상대 경로)</td></tr>
+  <tr><td><code>GET /rental/api/health</code>, <code>/rental/api/equipment</code></td><td>200, <code>{"status":"ok"}</code>, 장비 6개 — 화면이 localhost가 아닌 배포 서버의 API를 호출함</td></tr>
+  <tr><td>토큰 없이 <code>GET /rental/api/rentals/mine</code></td><td>401</td></tr>
+  <tr><td>Node 서버 포트(3000) 직접 접속</td><td>연결 불가 — nginx를 거쳐서만 접근 가능</td></tr>
+  <tr><td>테스트 계정 4개 로그인 (인스턴스 내부)</td><td>모두 200, 역할과 시연 데이터 확인</td></tr>
+  <tr><td>같은 인스턴스의 기존 사이트 (<code>/</code>)</td><td>배포 전후 응답 동일 (index.html 해시 비교)</td></tr>
+</table>
+
+<h3>4.6 알려진 오류와 제한사항</h3>
+<p>자동화 테스트 중 실패한 항목은 없습니다. 다음은 알고 있는 제한사항과 발생 조건입니다.</p>
+<table>
+  <tr><th style="width:30%">제한사항</th><th>발생 조건과 영향</th></tr>
+  <tr><td>연체 중인 대여 뒤의 미래 기간 승인</td><td>연체 중인 RENTED 건은 “오늘까지” 기간을 차지하는 것으로 계산합니다. 따라서 내일부터의 다른 신청은 승인될 수 있고, 그 신청의 수령 확인 단계에서 “이전 대여자가 반납하지 않았습니다”(409)로 막힙니다(R20). 담당자는 연체 필터로 미리 확인해야 합니다.</td></tr>
+  <tr><td>동시성 보호 범위</td><td>SQLite 파일 하나와 <code>BEGIN IMMEDIATE</code> 잠금에 의존합니다. 서버를 여러 대로 늘리거나 다른 DB로 옮기면 잠금 방식(행 잠금, 제약 등)을 다시 설계해야 합니다.</td></tr>
+  <tr><td>토큰 보관과 로그아웃</td><td>토큰을 브라우저 sessionStorage에 보관합니다(탭을 닫으면 삭제). 화면은 모든 텍스트를 textContent로 넣어 스크립트 주입을 막았지만, 쿠키(HttpOnly) 방식보다 탈취에 취약합니다. 로그아웃해도 이미 발급된 토큰은 만료(2시간) 전까지 유효합니다.</td></tr>
+  <tr><td>로그인 시도 제한, HTTPS 없음</td><td>비밀번호를 반복해서 시도하는 공격을 막는 장치가 없고, JCloud 포트 포워딩 환경이라 HTTP로 통신합니다.</td></tr>
+  <tr><td>화면 자동화 테스트 없음</td><td>API와 규칙은 자동화 테스트로, 화면은 4.4절처럼 직접 조작해 확인했습니다. 화면 조작을 자동으로 반복하는 E2E 테스트는 없습니다.</td></tr>
+  <tr><td>다른 사용자 변경의 실시간 반영</td><td>다른 탭·사용자의 변경은 “최신 상태 불러오기”를 눌러야 보입니다. 오래된 화면에서 요청해도 서버가 최신 상태로 다시 검사하므로 잘못 저장되지는 않습니다(예: 취소된 신청 승인 → 409).</td></tr>
+</table>
+</section>
+
+<!-- ============================== 05 ============================== -->
+<section class="chapter">
+<h2>05 기여와 자료 활용</h2>
+
+<h3>5.1 개인별 구현·검증 내용</h3>
+<p>개인 프로젝트입니다. 주제·범위·진행 방식(과제 2 기반 확장, 배포 방식) 결정과 최종 검토는 직접 했고, 설계 초안·구현·테스트·배포·문서 초안 작업은 AI 코딩 도구에 지시해 진행했습니다. 각 작업의 결과는 자동화 테스트, 브라우저 조작, 배포 서버 요청으로 확인했으며 그 과정에서 발견한 문제와 수정 내용을 아래에 적었습니다.</p>
+
+<h3>5.2 AI 활용 기록</h3>
+<p><b>사용 도구:</b> Claude Code (Anthropic, Claude Opus 5.5) — VS Code 확장에서 사용</p>
+<table class="keep">
+  <tr><th style="width:22%">활용 부분</th><th>AI가 한 일</th><th style="width:36%">결정·검증·수정 내용</th></tr>
+  <tr><td>요구사항 분석과 계획</td><td>안내문 PDF와 수업 자료(11·13·14주차)를 읽고 필수 항목·평가 기준을 정리, 일정과 주제 후보 제안</td><td>주제(장비 대여), 개인 진행, 과제 2 기반 확장을 직접 결정</td></tr>
+  <tr><td>업무 규칙과 데이터 설계</td><td>상태 전이, 행동별 주체·조건, ERD 초안 작성 (<code>docs/design.md</code>)</td><td>규칙 표를 검토해 채택하고, 각 규칙을 테스트 ID와 연결</td></tr>
+  <tr><td>서버·화면 코드</td><td>과제 2 코드를 읽고 재사용할 부분을 분리한 뒤 대여·장비 서비스, 저장소, 화면 코드 작성</td><td>브라우저에서 학생·담당자 흐름을 조작해 확인 → 빈 상자 표시, 배지 색 누락, 안내 문구 잔존 문제를 찾아 수정 (3.5절)</td></tr>
+  <tr><td>자동화 테스트</td><td>안내문 5장의 검증 상황(정상·권한·입력·중복·처리 도중 오류)별 테스트 작성</td><td>동기 API에서는 동시 요청 경쟁이 재현되지 않는 점을 확인하고 2-프로세스 테스트로 보완, 41개 통과 확인</td></tr>
+  <tr><td>JCloud 배포</td><td>인스턴스 상태 점검, Node.js 설치(체크섬 검증), systemd·nginx 설정, 배포 스크립트 작성</td><td>인스턴스에 다른 과목 프로젝트가 배포되어 있음을 확인하고 덮어쓰지 않는 방식(<code>include</code> 한 줄)을 선택, 배포 전후 기존 사이트 응답 비교, 리다이렉트 포트 문제 수정</td></tr>
+  <tr><td>보고서·README</td><td>초안 작성, 테스트 결과 정리, 화면 캡처 자동화</td><td>내용을 실제 코드·테스트 결과와 대조해 검토</td></tr>
+</table>
+<div class="box small"><b>활용 기록 예시.</b> AI가 처음 작성한 화면 코드는 로그인 후 로그인 영역을 <code>hidden</code> 속성으로 숨기도록 되어 있었지만, 실제 브라우저에서 확인하니 빈 상자가 그대로 남았다. CSS의 <code>display: grid</code>가 <code>hidden</code>을 덮어쓴 것이 원인이어서 <code>[hidden] { display: none !important; }</code>를 추가했고, 다시 로그인해 상자가 사라진 것을 확인했다. 이처럼 테스트가 통과해도 화면에서만 드러나는 문제가 있어, 핵심 흐름은 브라우저에서 직접 조작해 확인했다.</div>
+
+<h3>5.3 외부 자료</h3>
+<ul class="small">
+  <li>웹서비스설계 수업 자료 — 6·7주차 JWT 인증과 접근 제어, 11주차 비즈니스 로직과 서비스 규칙(중복 신청·취소 후 승인·동시 승인 사례), 13주차 Docker, 14주차 테스트와 문서화</li>
+  <li>과제 2 시작 코드와 본인 구현 (인증, 트랜잭션, 테스트 구조 재사용 — 3.4절)</li>
+  <li>Node.js 공식 문서: <code>node:sqlite</code>(DatabaseSync, 이름 있는 매개변수), <code>node:test</code>, <code>--env-file</code> 옵션 — https://nodejs.org/docs/latest-v24.x/api/</li>
+  <li>Express 5 공식 문서 (라우팅, 오류 처리 미들웨어) — https://expressjs.com/</li>
+  <li>SQLite 공식 문서: 트랜잭션(<code>BEGIN IMMEDIATE</code>), 부분 인덱스(Partial Indexes) — https://www.sqlite.org/lang_transaction.html, https://www.sqlite.org/partialindex.html</li>
+  <li>nginx 공식 문서: <code>proxy_pass</code>, <code>absolute_redirect</code> — https://nginx.org/en/docs/http/ngx_http_core_module.html</li>
+</ul>
+</section>
+
+</body>
+</html>

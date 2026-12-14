@@ -8,7 +8,7 @@
 
 - **배포 주소: http://s.jedutools.io:20059/rental/** (테스트 계정 비밀번호는 LMS 제출란 참고)
 - 설계 문서 (ERD·상태 전이도·업무 규칙·API): [docs/design.md](docs/design.md)
-- 보고서: [docs/report.pdf](docs/report.pdf) (작성 예정)
+- 보고서: [docs/report.pdf](docs/report.pdf) (원본 `docs/report/report.html`) · 테스트 결과·화면 캡처: [docs/evidence/](docs/evidence/)
 
 ## 주요 기능
 
@@ -58,8 +58,9 @@
 │   └── errors.js             # AppError와 오류 코드
 ├── public/                   # 화면 (index.html, app.js, style.css)
 ├── tests/                    # 자동화 테스트 41개
-├── scripts/                  # DB 초기화, Node 버전 확인
-└── docs/                     # 설계 문서, 보고서
+├── scripts/                  # DB 초기화, Node 버전 확인, 보고서 PDF 생성, 화면 캡처
+├── deploy/                   # nginx 설정 조각, systemd 서비스, 배포 스크립트
+└── docs/                     # 설계 문서, 보고서, 테스트 결과·화면 캡처
 ```
 
 ## 설치와 실행
@@ -177,6 +178,14 @@ SSH_KEY=~/키파일.pem ./deploy/deploy.sh   # 커밋된 코드 전송 → npm c
 systemctl status equipment-rental              # 실행 상태
 sudo journalctl -u equipment-rental -n 50      # 서버 로그
 curl http://127.0.0.1:3000/api/health          # 인스턴스 내부에서 상태 확인
+```
+
+## 보고서 다시 만들기
+
+```bash
+./scripts/build-report.sh   # docs/report/report.html → docs/report.pdf (macOS Chrome 헤드리스 인쇄)
+# 화면 캡처 다시 찍기: 서버를 시연 데이터로 초기화하고 실행한 상태에서
+node scripts/capture-screens.mjs http://127.0.0.1:3000/ http://s.jedutools.io:20059/rental/ docs/evidence/screens <SEED_PASSWORD>
 ```
 
 ## 기존 코드 재사용
