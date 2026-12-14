@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>학과 장비 대여</title>
+  <!-- 하위 경로(/rental/) 배포를 위해 모든 경로를 상대경로로 씁니다. -->
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./">학과 장비 대여</a>
+    <nav id="tabs" class="tabs" aria-label="화면 선택"></nav>
+    <div class="who">
+      <span id="identity">로그인 전</span>
+      <button id="logout" class="ghost small" hidden>로그아웃</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    <section id="auth" class="auth" hidden></section>
+    <section id="view"></section>
+  </main>
+
+  <footer class="footer">
+    다른 사용자의 변경은 자동으로 반영되지 않습니다. <button id="refresh" class="link">최신 상태 불러오기</button>
+  </footer>
+</body>
+</html>
