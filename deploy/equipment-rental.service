@@ -1,0 +1,19 @@
+# systemd 서비스: 서버 재부팅·프로세스 종료 시에도 자동으로 다시 실행합니다.
+# 위치: /etc/systemd/system/equipment-rental.service
+[Unit]
+Description=Equipment rental web service (Node.js)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/equipment-rental
+# 설정값은 앱 폴더의 .env(권한 600)에서 읽습니다.
+ExecStart=/usr/local/bin/node --env-file=.env src/server.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
